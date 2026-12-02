@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt, field_validator
+import pricing
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -120,6 +121,37 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
+class CartLineRequest(BaseModel):
+    sku: str
+    qty: StrictInt = Field(gt=0)
+
+class CartQuoteRequest(BaseModel):
+    lines: List[CartLineRequest] = Field(min_length=1)
+
+    @field_validator("lines")
+    @classmethod
+    def reject_duplicate_skus(cls, lines: List[CartLineRequest]) -> List[CartLineRequest]:
+        seen = set()
+        for line in lines:
+            if line.sku in seen:
+                raise ValueError(f"Duplicate SKU in cart: {line.sku}")
+            seen.add(line.sku)
+        return lines
+
+class CartQuoteLine(BaseModel):
+    sku: str
+    name: str
+    qty: int
+    unit_cost: float
+    line_total: float
+
+class CartQuoteResponse(BaseModel):
+    lines: List[CartQuoteLine]
+    item_count: int
+    subtotal: float
+    discount: float
+    total: float
+
 # API endpoints
 @app.get("/")
 def root():
@@ -178,6 +210,35 @@ def get_backlog():
         item_dict["has_purchase_order"] = has_po
         result.append(item_dict)
     return result
+
+@app.post("/api/cart/quote", response_model=CartQuoteResponse)
+def quote_cart(request: CartQuoteRequest):
+    """Price a client-side reorder cart. Read-only: inventory is never changed."""
+    items_by_sku = {item["sku"]: item for item in inventory_items}
+
+    quote_lines = []
+    for line in request.lines:
+        item = items_by_sku.get(line.sku)
+        if item is None:
+            raise HTTPException(status_code=404, detail=f"Unknown SKU: {line.sku}")
+        quote_lines.append(CartQuoteLine(
+            sku=item["sku"],
+            name=item["name"],
+            qty=line.qty,
+            unit_cost=item["unit_cost"],
+            line_total=pricing.line_total(item["unit_cost"], line.qty),
+        ))
+
+    line_totals = [line.line_total for line in quote_lines]
+    sub = pricing.subtotal(line_totals)
+    disc = pricing.bulk_discount(line_totals)
+    return CartQuoteResponse(
+        lines=quote_lines,
+        item_count=len(quote_lines),
+        subtotal=sub,
+        discount=disc,
+        total=round(sub - disc, 2),
+    )
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(
