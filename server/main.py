@@ -1,10 +1,41 @@
-from fastapi import FastAPI, HTTPException
+import math
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+import pricing
 
 app = FastAPI(title="Factory Inventory Management System")
+
+# Largest quantity accepted on a single reorder cart line (AG-101).
+MAX_LINE_QTY = 1_000_000
+
+
+def _json_safe(value):
+    """Replace non-finite floats (NaN, Infinity) so the value can be JSON encoded."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return the standard 422 body, even when the rejected input was NaN or Infinity.
+
+    FastAPI's default handler echoes the invalid input back, and the JSON
+    encoder refuses non-finite floats, which turned a 422 into a 500.
+    """
+    errors = _json_safe(jsonable_encoder(exc.errors()))
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 # Quarter mapping for date filtering
 QUARTER_MAP = {
@@ -119,6 +150,31 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+
+class CartLine(BaseModel):
+    sku: str
+    qty: StrictInt = Field(gt=0, le=MAX_LINE_QTY)
+
+
+class CartQuoteRequest(BaseModel):
+    lines: List[CartLine] = Field(min_length=1)
+
+
+class QuoteLine(BaseModel):
+    sku: str
+    name: str
+    qty: int
+    unit_cost: float
+    line_total: float
+
+
+class CartQuoteResponse(BaseModel):
+    lines: List[QuoteLine]
+    item_count: int
+    subtotal: float
+    discount: float
+    total: float
 
 # API endpoints
 @app.get("/")
@@ -303,6 +359,42 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.post("/api/cart/quote", response_model=CartQuoteResponse)
+def quote_cart(request: CartQuoteRequest):
+    """Price a reorder cart. Stateless: nothing is saved."""
+    items_by_sku = {item["sku"]: item for item in inventory_items}
+
+    quote_lines = []
+    for line in request.lines:
+        item = items_by_sku.get(line.sku)
+        if item is None:
+            raise HTTPException(
+                status_code=404, detail=f"Unknown SKU: {line.sku}"
+            )
+        unit_cost = item["unit_cost"]
+        quote_lines.append(QuoteLine(
+            sku=line.sku,
+            name=item["name"],
+            qty=line.qty,
+            unit_cost=unit_cost,
+            line_total=pricing.line_total(unit_cost, line.qty),
+        ))
+
+    # min_length=1 on the request guarantees a non-empty list here, so
+    # bulk_discount never divides by zero.
+    line_totals = [quote_line.line_total for quote_line in quote_lines]
+    subtotal = pricing.subtotal(line_totals)
+    discount = pricing.bulk_discount(line_totals)
+
+    return CartQuoteResponse(
+        lines=quote_lines,
+        item_count=len(quote_lines),
+        subtotal=subtotal,
+        discount=discount,
+        total=round(subtotal - discount, 2),
+    )
+
 
 if __name__ == "__main__":
     import uvicorn

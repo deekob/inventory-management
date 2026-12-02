@@ -304,6 +304,29 @@ export default {
     noTasks: 'No tasks yet. Add your first task above!'
   },
 
+  // Reorder cart
+  cart: {
+    title: 'Reorder Cart',
+    addToCart: 'Add to cart',
+    inCart: 'In cart',
+    empty: 'Your reorder cart is empty. Add low stock items to get a quote.',
+    sku: 'SKU',
+    item: 'Item',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost',
+    lineTotal: 'Line Total',
+    remove: 'Remove',
+    clear: 'Clear cart',
+    subtotal: 'Subtotal',
+    discount: 'Discount',
+    total: 'Total',
+    updating: 'Updating quote...',
+    invalidQty: 'Enter a whole number from 1 to 1,000,000.',
+    invalidQtyNotice: 'Fix the highlighted quantities to refresh the quote.',
+    quoteError: 'Could not get a quote. Please try again.',
+    unknownSku: 'Unknown SKU: {sku}'
+  },
+
   // Language
   language: {
     english: 'English',

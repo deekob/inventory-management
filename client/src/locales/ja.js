@@ -304,6 +304,29 @@ export default {
     noTasks: 'タスクがありません。上記からタスクを追加してください！'
   },
 
+  // Reorder cart
+  cart: {
+    title: '再注文カート',
+    addToCart: 'カートに追加',
+    inCart: 'カート内',
+    empty: '再注文カートは空です。在庫僅少の品目を追加して見積もりを取得してください。',
+    sku: 'SKU',
+    item: '品目',
+    quantity: '数量',
+    unitCost: '単価',
+    lineTotal: '明細合計',
+    remove: '削除',
+    clear: 'カートを空にする',
+    subtotal: '小計',
+    discount: '割引',
+    total: '合計',
+    updating: '見積もりを更新中...',
+    invalidQty: '1から1,000,000までの整数を入力してください。',
+    invalidQtyNotice: '見積もりを更新するには、数量を修正してください。',
+    quoteError: '見積もりを取得できませんでした。もう一度お試しください。',
+    unknownSku: '不明なSKU: {sku}'
+  },
+
   // Language
   language: {
     english: 'English',
