@@ -253,3 +253,57 @@ class TestCartQuoteQtyLimits:
         )
         assert response.status_code == 422
         assert "detail" in response.json()
+
+    def test_quote_oversized_qty_on_later_line_rejected(self, client):
+        """Test one oversized line rejects the whole request, wherever it is."""
+        response = quote(client, [
+            {"sku": "PCB-001", "qty": 1},
+            {"sku": "MCU-402", "qty": 10**400},
+        ])
+        assert response.status_code == 422
+
+    def test_quote_oversized_qty_wins_over_unknown_sku(self, client):
+        """Test the 422 shape check runs before the 404 SKU lookup."""
+        response = quote(client, [
+            {"sku": "NOPE-999", "qty": 1},
+            {"sku": "PCB-001", "qty": 1_000_001},
+        ])
+        assert response.status_code == 422
+
+    def test_quote_non_finite_qty_on_later_line_rejected(self, client):
+        """Test NaN on a later line is a 422 and not a 500 or 404."""
+        body = (
+            '{"lines": [{"sku": "NOPE-999", "qty": 1},'
+            ' {"sku": "PCB-001", "qty": NaN}]}'
+        )
+        response = client.post(
+            QUOTE_URL,
+            content=body,
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422
+
+    def test_quote_float_spelling_of_max_qty_rejected(self, client):
+        """Test qty stays a strict integer even at the cap (1e6 is a float)."""
+        response = client.post(
+            QUOTE_URL,
+            content='{"lines": [{"sku": "PCB-001", "qty": 1e6}]}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422
+
+    def test_quote_multiple_max_qty_lines_stay_finite(self, client):
+        """Test several max-qty lines give finite totals, never null."""
+        response = quote(client, [
+            {"sku": "PCB-001", "qty": 1_000_000},
+            {"sku": "SRV-302", "qty": 1_000_000},
+        ])
+        assert response.status_code == 200
+
+        data = response.json()
+        # 24.99 x 1e6 + 725.00 x 1e6 = 749,990,000.00; 5% discount applies.
+        assert data["subtotal"] == 749990000.0
+        assert data["discount"] == 37499500.0
+        assert data["total"] == 712490500.0
+        for field in ("subtotal", "discount", "total"):
+            assert isinstance(data[field], (int, float))
