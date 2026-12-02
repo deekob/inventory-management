@@ -69,7 +69,7 @@
                     {{ getStockStatus(item) }}
                   </span>
                 </td>
-                <td>
+                <td @click.stop>
                   <button
                     v-if="isLowStock(item)"
                     type="button"

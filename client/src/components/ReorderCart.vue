@@ -25,6 +25,7 @@
             v-model.number="line.qty"
             type="number"
             min="1"
+            :max="MAX_QTY"
             step="1"
             :class="['qty-input', { invalid: !isValidQty(line.qty) }]"
             :aria-label="t('inventory.cart.qty')"
@@ -55,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { api } from '../api'
 import { useCart } from '../composables/useCart'
 import { useI18n } from '../composables/useI18n'
@@ -71,7 +72,9 @@ const quoteError = ref(null)
 let requestId = 0
 let debounceTimer = null
 
-const isValidQty = (qty) => Number.isInteger(qty) && qty >= 1
+// Must match MAX_CART_LINE_QTY in server/main.py
+const MAX_QTY = 1000000
+const isValidQty = (qty) => Number.isInteger(qty) && qty >= 1 && qty <= MAX_QTY
 
 const money = (amount) => formatCurrencyWithDecimals(amount, currentCurrency.value, 2)
 
@@ -120,6 +123,11 @@ watch(
   },
   { immediate: true }
 )
+
+onUnmounted(() => {
+  clearTimeout(debounceTimer)
+  requestId++
+})
 </script>
 
 <style scoped>

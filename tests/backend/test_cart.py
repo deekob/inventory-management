@@ -106,6 +106,9 @@ class TestCartQuoteEndpoint:
             {"sku": "PCB-001", "qty": "300"},
             {"sku": "PCB-001", "qty": True},
             {"sku": "PCB-001"},
+            {"sku": "PCB-001", "qty": 1_000_001},
+            {"sku": "PCB-001", "qty": 10**307},
+            {"sku": "PCB-001", "qty": 10**309},
         ],
     )
     def test_invalid_qty_returns_422(self, client, line):
@@ -113,6 +116,16 @@ class TestCartQuoteEndpoint:
         response = client.post(QUOTE_URL, json={"lines": [line]})
         assert response.status_code == 422
         assert isinstance(response.json()["detail"], list)
+
+    def test_max_qty_is_accepted(self, client):
+        """The largest allowed qty prices normally with finite totals."""
+        response = client.post(
+            QUOTE_URL, json={"lines": [{"sku": "HMD-202", "qty": 1_000_000}]}
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["subtotal"] == 125_000_000.0
+        assert data["total"] == 118_750_000.0
 
     @pytest.mark.parametrize("body", [{"lines": []}, {}])
     def test_empty_or_missing_lines_returns_422(self, client, body):

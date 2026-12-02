@@ -121,9 +121,13 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
+# Upper bound keeps unit_cost * qty finite; larger values overflow to inf/null.
+MAX_CART_LINE_QTY = 1_000_000
+
+
 class CartLineRequest(BaseModel):
     sku: str
-    qty: StrictInt = Field(gt=0)
+    qty: StrictInt = Field(gt=0, le=MAX_CART_LINE_QTY)
 
 class CartQuoteRequest(BaseModel):
     lines: List[CartLineRequest] = Field(min_length=1)

@@ -114,7 +114,7 @@ export default {
       total: '合計',
       empty: '再注文カートは空です',
       quoteError: '見積を計算できませんでした。もう一度お試しください。',
-      invalidQty: '1以上の整数を入力してください',
+      invalidQty: '1から1,000,000までの整数を入力してください',
       bulkDiscountNote: '小計が{threshold}以上の場合、5%の大口割引が適用されます',
       actions: '操作',
       loading: '見積を更新中...'

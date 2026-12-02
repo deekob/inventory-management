@@ -114,7 +114,7 @@ export default {
       total: 'Total',
       empty: 'Your reorder cart is empty',
       quoteError: 'Unable to calculate quote. Please try again.',
-      invalidQty: 'Enter a whole number of 1 or more',
+      invalidQty: 'Enter a whole number from 1 to 1,000,000',
       bulkDiscountNote: '5% bulk discount applies to subtotals of {threshold} or more',
       actions: 'Actions',
       loading: 'Updating quote...'
