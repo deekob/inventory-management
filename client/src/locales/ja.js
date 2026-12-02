@@ -321,7 +321,7 @@ export default {
     discount: '割引',
     total: '合計',
     updating: '見積もりを更新中...',
-    invalidQty: '1以上の整数を入力してください。',
+    invalidQty: '1から1,000,000までの整数を入力してください。',
     invalidQtyNotice: '見積もりを更新するには、数量を修正してください。',
     quoteError: '見積もりを取得できませんでした。もう一度お試しください。',
     unknownSku: '不明なSKU: {sku}'

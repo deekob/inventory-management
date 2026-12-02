@@ -1,11 +1,41 @@
-from fastapi import FastAPI, HTTPException
+import math
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from typing import List, Optional
 from pydantic import BaseModel, Field, StrictInt
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 import pricing
 
 app = FastAPI(title="Factory Inventory Management System")
+
+# Largest quantity accepted on a single reorder cart line (AG-101).
+MAX_LINE_QTY = 1_000_000
+
+
+def _json_safe(value):
+    """Replace non-finite floats (NaN, Infinity) so the value can be JSON encoded."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return the standard 422 body, even when the rejected input was NaN or Infinity.
+
+    FastAPI's default handler echoes the invalid input back, and the JSON
+    encoder refuses non-finite floats, which turned a 422 into a 500.
+    """
+    errors = _json_safe(jsonable_encoder(exc.errors()))
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 # Quarter mapping for date filtering
 QUARTER_MAP = {
@@ -124,7 +154,7 @@ class CreatePurchaseOrderRequest(BaseModel):
 
 class CartLine(BaseModel):
     sku: str
-    qty: StrictInt = Field(gt=0)
+    qty: StrictInt = Field(gt=0, le=MAX_LINE_QTY)
 
 
 class CartQuoteRequest(BaseModel):

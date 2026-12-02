@@ -139,6 +139,9 @@ class TestCartQuoteEndpoints:
 
     def test_quote_money_values_rounded(self, client):
         """Test all money values are rounded to 2 decimal places."""
+        # Expected values worked out by hand, independent of the code path:
+        # 15.99 x 7 = 111.93, 18.99 x 333 = 6323.67, 725.00 x 14 = 10150.00,
+        # subtotal 16585.60, 5% discount 829.28, total 15756.32.
         response = quote(client, [
             {"sku": "ULS-205", "qty": 7},
             {"sku": "PSU-501", "qty": 333},
@@ -147,15 +150,17 @@ class TestCartQuoteEndpoints:
         assert response.status_code == 200
 
         data = response.json()
+        assert [line["line_total"] for line in data["lines"]] == [
+            111.93, 6323.67, 10150.0
+        ]
+        assert data["subtotal"] == 16585.6
+        assert data["discount"] == 829.28
+        assert data["total"] == 15756.32
         for line in data["lines"]:
             assert_two_dp(line["unit_cost"])
             assert_two_dp(line["line_total"])
-            assert line["line_total"] == round(
-                line["unit_cost"] * line["qty"], 2
-            )
         for field in ("subtotal", "discount", "total"):
             assert_two_dp(data[field])
-        assert data["total"] == round(data["subtotal"] - data["discount"], 2)
 
     def test_quote_unknown_sku(self, client):
         """Test an unknown SKU returns 404 naming the SKU."""
@@ -207,3 +212,44 @@ class TestCartQuoteEndpoints:
         """Test a body without lines is rejected with 422."""
         response = client.post(QUOTE_URL, json={})
         assert response.status_code == 422
+
+    def test_quote_null_lines(self, client):
+        """Test lines set to null is rejected with 422."""
+        response = client.post(QUOTE_URL, json={"lines": None})
+        assert response.status_code == 422
+
+    def test_quote_non_string_sku(self, client):
+        """Test a numeric SKU is rejected with 422."""
+        response = quote(client, [{"sku": 1, "qty": 1}])
+        assert response.status_code == 422
+
+
+class TestCartQuoteQtyLimits:
+    """Regression tests for oversized and non-finite quantities (AG-101 review)."""
+
+    def test_quote_max_qty_accepted(self, client):
+        """Test the largest allowed qty (1,000,000) is priced normally."""
+        response = quote(client, [{"sku": "PCB-001", "qty": 1_000_000}])
+        assert response.status_code == 200
+
+        data = response.json()
+        assert data["lines"][0]["line_total"] == 24990000.0
+        assert data["total"] == 23740500.0
+
+    @pytest.mark.parametrize("qty", [1_000_001, 10**306, 10**400])
+    def test_quote_oversized_qty_rejected(self, client, qty):
+        """Test quantities above 1,000,000 return 422, not 500 or null totals."""
+        response = quote(client, [{"sku": "PCB-001", "qty": qty}])
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize("raw_qty", ["NaN", "Infinity", "-Infinity", "1e400"])
+    def test_quote_non_finite_qty_rejected(self, client, raw_qty):
+        """Test NaN and infinite quantities return a JSON 422, not 500."""
+        body = '{"lines": [{"sku": "PCB-001", "qty": %s}]}' % raw_qty
+        response = client.post(
+            QUOTE_URL,
+            content=body,
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422
+        assert "detail" in response.json()

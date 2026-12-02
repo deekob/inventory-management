@@ -321,7 +321,7 @@ export default {
     discount: 'Discount',
     total: 'Total',
     updating: 'Updating quote...',
-    invalidQty: 'Enter a whole number of 1 or more.',
+    invalidQty: 'Enter a whole number from 1 to 1,000,000.',
     invalidQtyNotice: 'Fix the highlighted quantities to refresh the quote.',
     quoteError: 'Could not get a quote. Please try again.',
     unknownSku: 'Unknown SKU: {sku}'

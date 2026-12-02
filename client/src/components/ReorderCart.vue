@@ -11,7 +11,7 @@
       <div v-if="error" class="cart-error" role="alert">{{ error }}</div>
       <div v-else-if="hasInvalid" class="cart-notice">{{ t('cart.invalidQtyNotice') }}</div>
 
-      <div :class="['cart-content', { dimmed: loading }]" :aria-busy="loading">
+      <div :class="['cart-content', { dimmed: loading || hasInvalid }]" :aria-busy="loading">
         <table class="cart-table">
           <thead>
             <tr>
@@ -88,11 +88,15 @@ const drafts = reactive({}) // sku -> raw text while the user is typing
 let requestId = 0
 let timer = null
 
+// Must match MAX_LINE_QTY in server/main.py so the client never sends a qty the API rejects.
+const MAX_QTY = 1000000
+
 const parseQty = (raw) => {
-  const text = String(raw).trim()
+  // NFKC turns full-width digits typed with a Japanese IME into ASCII digits.
+  const text = String(raw).normalize('NFKC').trim()
   if (!/^\d+$/.test(text)) return null
   const n = Number(text)
-  return Number.isSafeInteger(n) && n >= 1 ? n : null
+  return Number.isSafeInteger(n) && n >= 1 && n <= MAX_QTY ? n : null
 }
 
 const isInvalid = (sku) => drafts[sku] !== undefined && parseQty(drafts[sku]) === null
