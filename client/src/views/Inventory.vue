@@ -46,6 +46,7 @@
                 <th>{{ t('inventory.table.totalValue') }}</th>
                 <th>{{ t('inventory.table.location') }}</th>
                 <th>{{ t('inventory.table.status') }}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -68,12 +69,20 @@
                     {{ getStockStatus(item) }}
                   </span>
                 </td>
+                <td>
+                  <template v-if="isLowStock(item)">
+                    <span v-if="hasSku(item.sku)" class="in-cart">{{ t('cart.inCart') }}</span>
+                    <button v-else class="add-cart-btn" @click.stop="addItem(item)">{{ t('cart.addToCart') }}</button>
+                  </template>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
+
+    <ReorderCart class="cart-panel" />
 
     <InventoryDetailModal
       :is-open="showItemModal"
@@ -89,11 +98,14 @@ import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 import InventoryDetailModal from '../components/InventoryDetailModal.vue'
+import ReorderCart from '../components/ReorderCart.vue'
+import { useCart } from '../composables/useCart'
 
 export default {
   name: 'Inventory',
   components: {
-    InventoryDetailModal
+    InventoryDetailModal,
+    ReorderCart
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
@@ -113,6 +125,7 @@ export default {
 
     // Use shared filters
     const { selectedLocation, selectedCategory, getCurrentFilters } = useFilters()
+    const { addItem, hasSku } = useCart()
 
     // Stock status order for sorting (using status keys)
     const STATUS_ORDER = { 'lowStock': 0, 'adequate': 1, 'inStock': 2 }
@@ -127,6 +140,8 @@ export default {
         return 'inStock'
       }
     }
+
+    const isLowStock = (item) => getStockStatusKey(item) === 'lowStock'
 
     // Computed property to filter items by search query and sort by stock status
     const filteredItems = computed(() => {
@@ -217,6 +232,9 @@ export default {
       selectedItem,
       showItemDetail,
       currencySymbol,
+      isLowStock,
+      addItem,
+      hasSku,
       translateProductName,
       translateWarehouse
     }
@@ -335,5 +353,31 @@ export default {
 
 .clickable-row:hover {
   background: #eff6ff !important;
+}
+
+.cart-panel {
+  margin-top: 1.5rem;
+}
+
+.add-cart-btn {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  color: #0f172a;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-cart-btn:hover {
+  background: #f1f5f9;
+}
+
+.in-cart {
+  font-size: 0.75rem;
+  color: #16a34a;
+  font-weight: 600;
+  white-space: nowrap;
 }
 </style>
