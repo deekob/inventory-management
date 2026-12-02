@@ -98,6 +98,26 @@ export default {
       totalValue: 'Total Value',
       location: 'Location',
       status: 'Status'
+    },
+    cart: {
+      addToCart: 'Add to cart',
+      inCart: 'In cart',
+      title: 'Reorder Cart',
+      sku: 'SKU',
+      name: 'Name',
+      qty: 'Qty',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Line Total',
+      remove: 'Remove',
+      subtotal: 'Subtotal',
+      discount: 'Bulk discount',
+      total: 'Total',
+      empty: 'Your reorder cart is empty',
+      quoteError: 'Unable to calculate quote. Please try again.',
+      invalidQty: 'Enter a whole number of 1 or more',
+      bulkDiscountNote: '5% bulk discount applies to subtotals of {threshold} or more',
+      actions: 'Actions',
+      loading: 'Updating quote...'
     }
   },
 

@@ -46,6 +46,7 @@
                 <th>{{ t('inventory.table.totalValue') }}</th>
                 <th>{{ t('inventory.table.location') }}</th>
                 <th>{{ t('inventory.table.status') }}</th>
+                <th>{{ t('inventory.cart.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -68,12 +69,25 @@
                     {{ getStockStatus(item) }}
                   </span>
                 </td>
+                <td>
+                  <button
+                    v-if="isLowStock(item)"
+                    type="button"
+                    class="add-cart-btn"
+                    :disabled="isInCart(item.sku)"
+                    @click.stop="addToCart(item)"
+                  >
+                    {{ isInCart(item.sku) ? t('inventory.cart.inCart') : t('inventory.cart.addToCart') }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
+
+    <ReorderCart />
 
     <InventoryDetailModal
       :is-open="showItemModal"
@@ -88,12 +102,15 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { useCart } from '../composables/useCart'
 import InventoryDetailModal from '../components/InventoryDetailModal.vue'
+import ReorderCart from '../components/ReorderCart.vue'
 
 export default {
   name: 'Inventory',
   components: {
-    InventoryDetailModal
+    InventoryDetailModal,
+    ReorderCart
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
@@ -127,6 +144,10 @@ export default {
         return 'inStock'
       }
     }
+
+    const isLowStock = (item) => getStockStatusKey(item) === 'lowStock'
+
+    const { isInCart, addToCart } = useCart()
 
     // Computed property to filter items by search query and sort by stock status
     const filteredItems = computed(() => {
@@ -218,7 +239,10 @@ export default {
       showItemDetail,
       currencySymbol,
       translateProductName,
-      translateWarehouse
+      translateWarehouse,
+      isLowStock,
+      isInCart,
+      addToCart
     }
   }
 }
@@ -326,6 +350,28 @@ export default {
 
 .error {
   color: #ef4444;
+}
+
+.add-cart-btn {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #3b82f6;
+  border-radius: 6px;
+  background: #3b82f6;
+  color: white;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-cart-btn:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.add-cart-btn:disabled {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+  cursor: default;
 }
 
 .clickable-row {

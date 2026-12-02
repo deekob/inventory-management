@@ -98,6 +98,26 @@ export default {
       totalValue: '総価値',
       location: '場所',
       status: 'ステータス'
+    },
+    cart: {
+      addToCart: 'カートに追加',
+      inCart: 'カート内',
+      title: '再注文カート',
+      sku: 'SKU',
+      name: '名前',
+      qty: '数量',
+      unitCost: '単価',
+      lineTotal: '行合計',
+      remove: '削除',
+      subtotal: '小計',
+      discount: '大口割引',
+      total: '合計',
+      empty: '再注文カートは空です',
+      quoteError: '見積を計算できませんでした。もう一度お試しください。',
+      invalidQty: '1以上の整数を入力してください',
+      bulkDiscountNote: '小計が{threshold}以上の場合、5%の大口割引が適用されます',
+      actions: '操作',
+      loading: '見積を更新中...'
     }
   },
 
