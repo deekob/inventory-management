@@ -71,6 +71,30 @@ class TestCartQuoteEndpoint:
         assert data["discount"] == discount
         assert data["total"] == total
 
+    def test_multi_line_cart_totaling_exactly_threshold_gets_discount(self, client):
+        """Regression: several lines summing to exactly $10,000.00 earn the 5% discount.
+
+        The threshold is on the cart subtotal, not on any single line, and the
+        comparison is inclusive.
+        """
+        response = client.post(
+            QUOTE_URL,
+            json={"lines": [
+                {"sku": "HMD-202", "qty": 40},  # 40 x 125.00 = 5000.00
+                {"sku": "SRV-302", "qty": 4},   # 4 x 725.00  = 2900.00
+                {"sku": "STP-303", "qty": 6},   # 6 x 325.00  = 1950.00
+                {"sku": "SPR-601", "qty": 8},   # 8 x 18.75   = 150.00
+            ]},
+        )
+        assert response.status_code == 200
+
+        data = response.json()
+        assert [line["line_total"] for line in data["lines"]] == [5000.0, 2900.0, 1950.0, 150.0]
+        assert data["item_count"] == 4
+        assert data["subtotal"] == 10000.0
+        assert data["discount"] == 500.0
+        assert data["total"] == 9500.0
+
     def test_money_rounded_to_two_decimals(self, client):
         """subtotal, discount and total have at most 2 decimal places."""
         response = client.post(QUOTE_URL, json={"lines": [{"sku": "TMP-201", "qty": 175}]})
